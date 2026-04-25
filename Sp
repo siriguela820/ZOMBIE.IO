@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ZOMBIE.IO - SUPREME V14</title>
+    <style>
+        :root { 
+            --blue: #00d2ff; 
+            --green: #3fff00; 
+            --red: #ff3e3e; 
+            --purple: #a020f0; 
+            --gold: #ffcc00; 
+            --dark: #0a0a0a;
+        }
+        
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background: var(--dark); 
+            font-family: 'Arial Black', sans-serif; 
+            color: white; 
+            user-select: none; 
+            touch-action: none; 
+        }
+        
+        canvas { display: block; }
+        
+        /* Interface do Menu Principal */
+        .overlay { 
+            position: absolute; 
+            inset: 0; 
+            z-index: 1000; 
+            background: radial-gradient(circle, #1a1a1a, #000); 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+        }
+        
+        .panel { 
+            background: rgba(20, 20, 20, 0.98); 
+            border: 5px solid #333; 
+            border-radius: 35px; 
+            padding: 35px; 
+            text-align: center; 
+            width: 85%; 
+            max-width: 420px; 
+            box-shadow: 0 0 60px rgba(0,0,0,0.9); 
+        }
+        
+        .shop { 
+            display: flex; 
+            gap: 15px; 
+            margin: 25px 0; 
+            overflow-x: auto; 
+            padding: 20px 10px; 
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        
+        .card { 
+            background: #222; 
+            border: 4px solid #444; 
+            border-radius: 22px; 
+            padding: 18px; 
+            min-width: 100px; 
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            cursor: pointer;
+        }
+        
+        .card.active { border-color: var(--purple); background: #2d1a3d; transform: scale(1.1); box-shadow: 0 0 20px rgba(160,32,240,0.4); }
+        .card.locked { opacity: 0.5; filter: grayscale(1); }
+        
+        .btn { 
+            background: #fff; 
+            color: #000; 
+            padding: 22px; 
+            border-radius: 55px; 
+            border: none; 
+            font-weight: bold; 
+            font-size: 26px; 
+            cursor: pointer; 
+            width: 100%; 
+            box-shadow: 0 8px 0 #777;
+            margin-bottom: 15px;
+        }
+        
+        .btn:active { transform: translateY(4px); box-shadow: 0 4px 0 #555; }
+
+        .btn-danger {
+            background: #ff3e3e;
+            color: #fff;
+            padding: 12px;
+            border-radius: 30px;
+            border: none;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #800;
+        }
+
+        /* HUD de Jogo */
+        #game-ui { position: absolute; inset: 0; pointer-events: none; display: none; }
+        
+        .stats { 
+            position: absolute; 
+            top: 30px; 
+            display: flex; 
+            justify-content: space-around; 
+            width: 100%; 
+        }
+        
+        .pill { 
+            background: rgba(0,0,0,0.85); 
+            padding: 12px 25px; 
+            border-radius: 30px; 
+            border: 2px solid rgba(255,255,255,0.1); 
+            font-size: 20px;
+        }
+        
+        .joy { 
+            position: absolute; 
+            width: 130px; 
+            height: 130px; 
+            background: rgba(255,255,255,0.03); 
+            border: 2px solid rgba(255,255,255,0.1); 
+            border-radius: 50%; 
+            bottom: 60px; 
+            pointer-events: auto; 
+        }
+        
+        .knob { 
+            position: absolute; 
+            width: 55px; 
+            height: 55px; 
+            background: radial-gradient(circle, #fff, #bbb); 
+            border-radius: 50%; 
+            top: 37.5px; 
+            left: 37.5px; 
+        }
+        
+        #ult-container { 
+            position: absolute; 
+            bottom: 210px; 
+            right: 55px; 
+            width: 100px; 
+            height: 100px; 
+            pointer-events: auto; 
+        }
+        
+        #ult-svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+        #ult-circle { 
+            fill: none; 
+            stroke: var(--purple); 
+            stroke-width: 8; 
+            stroke-dasharray: 251; 
+            stroke-dashoffset: 251; 
+            stroke-linecap: round; 
+        }
+        
+        #ult-btn { 
+            position: absolute; 
+            inset: 15px; 
+            background: #151515; 
+            border-radius: 50%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 12px; 
+            font-weight: bold; 
+            color: #555; 
+        }
+        
+        .ready #ult-btn { 
+            background: var(--purple); 
+            color: #fff; 
+            box-shadow: 0 0 30px var(--purple); 
+            animation: pulse 0.8s infinite; 
+        }
+        
+        #buff-list { 
+            position: absolute; 
+            top: 110px; 
+            left: 30px; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 10px; 
+        }
+        
+        .buff-tag { 
+            font-size: 12px; 
+            background: rgba(0,0,0,0.8); 
+            padding: 8px 15px; 
+            border-radius: 15px; 
+            border-left: 5px solid #fff;
+        }
+        
+        @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+    </style>
+</head>
+<body>
+
+<div id="menu" class="overlay">
+    <div class="panel">
+        <h1 style="color:var(--purple); margin: 0; font-size: 45px;">ZOMBIE.IO</h1>
+        <div id="total-gems" style="color: var(--gold); font-size: 22px; margin: 15px 0;">0 DIAMANTES</div>
+        <div class="shop" id="shop-list"></div>
+        <button class="btn" onclick="Game.start()">JOGAR</button>
+        <button class="btn-danger" onclick="Game.resetSave()">APAGAR TODOS OS SAVES</button>
+    </div>
+</div>
+
+<div id="game-ui">
+    <div class="stats">
+        <div class="pill" style="color:var(--red)"> <span id="hp">0</span></div>
+        <div class="pill" style="color:var(--gold)"> <span id="match-gems">0</span> <small id="z-count" style="color:#888;">(0/8)</small></div>
+    </div>
+    <div id="buff-list"></div>
+    <div id="move-joy" class="joy" style="left: 50px;"><div id="m-knob" class="knob"></div></div>
+    <div id="aim-joy" class="joy" style="right: 50px;"><div id="a-knob" class="knob"></div></div>
+    <div id="ult-container" onclick="Game.useUlt()">
+        <svg id="ult-svg" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="40" stroke="rgba(255,255,255,0.05)" stroke-width="8" fill="none" />
+            <circle id="ult-circle" cx="50" cy="50" r="40" />
+        </svg>
+        <div id="ult-btn">SUPER</div>
+    </div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const Sound = {
+    ctx: null,
+    init() { if(!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); },
+    play(f, t, d, v=0.1) {
+        if(!this.ctx) return;
+        let o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = t; o.frequency.setValueAtTime(f, this.ctx.currentTime);
+        g.gain.setValueAtTime(v, this.ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + d);
+        o.connect(g); g.connect(this.ctx.destination);
+        o.start(); o.stop(this.ctx.currentTime + d);
+    }
+};
+
+const BRAWLERS = {
+    blue: { name: "AZUL", color: "#00d2ff", hp: 200, speed: 7.2, price: 0 },
+    green: { name: "VERDE", color: "#3fff00", hp: 320, speed: 5.5, price: 150 },
+    barley: { name: "BARLEY", color: "#888888", hp: 180, speed: 4.8, price: 350 },
+    roxo: { name: "ROXO", color: "#a020f0", hp: 300, speed: 6.8, price: 600 } 
+};
+
+// INICIA COM 0 DIAMANTES, MAS SALVA O PROGRESSO
+let save = JSON.parse(localStorage.getItem('zombie_io_v14')) || { 
+    gems: 0, selected: 'blue', unlocked: ['blue']
+};
+
+const Game = {
+    p: null, zombies: [], bullets: [], ghosts: [], parts: [], turrets: [], pops: [],
+    joyM: {id:null, x:0, y:0}, joyA: {id:null, x:0, y:0},
+    cam: {x:0, y:0}, active: false, gemsInMatch: 0, ultCharge: 0,
+    zKill: 0, lastFire: 0, fireRate: 750,
+    buffs: { speed: 0, shield: 0 }, gridSize: 120,
+
+    initMenu() {
+        const list = document.getElementById('shop-list');
+        list.innerHTML = '';
+        document.getElementById('total-gems').innerText = save.gems + " DIAMANTES";
+        for (let id in BRAWLERS) {
+            const b = BRAWLERS[id], isUnlocked = save.unlocked.includes(id);
+            const card = document.createElement('div');
+            card.className = `card ${save.selected === id ? 'active' : ''} ${!isUnlocked ? 'locked' : ''}`;
+            card.innerHTML = `<div style="background:${b.color}; width:45px; height:45px; border-radius:12px; margin:auto; border:3px solid rgba(255,255,255,0.3);"></div>
+                              <p style="font-size:12px; margin:10px 0 5px 0;">${b.name}</p>
+                              <div style="color:gold; font-size:11px; font-weight:bold;">${isUnlocked ? 'OK' : ' ' + b.price}</div>`;
+            card.onclick = () => {
+                if (isUnlocked) { save.selected = id; Sound.play(600, 'sine', 0.1); }
+                else if (save.gems >= b.price) {
+                    save.gems -= b.price; save.unlocked.push(id); save.selected = id;
+                    Sound.play(800, 'sine', 0.2);
+                }
+                localStorage.setItem('zombie_io_v14', JSON.stringify(save));
+                this.initMenu();
+            };
+            list.appendChild(card);
+        }
+    },
+
+    resetSave() {
+        if(confirm("Tem certeza que deseja apagar todo o seu progresso?")) {
+            localStorage.removeItem('zombie_io_v14');
+            location.reload();
+        }
+    },
+
+    start() {
+        Sound.init();
+        const b = BRAWLERS[save.selected];
+        this.p = { ...b, id: save.selected, x: 2500, y: 2500, curHp: b.hp, ang: 0, dash: 0, aimDist: 0 };
+        this.zombies = []; this.bullets = []; this.parts = []; this.turrets = []; this.pops = [];
+        this.buffs = { speed: 0, shield: 0 };
+        this.ultCharge = 0; this.gemsInMatch = 0; this.zKill = 0; this.active = true;
+        document.getElementById('menu').style.display = 'none';
+        document.getElementById('game-ui').style.display = 'block';
+        this.setupControls();
+        this.loop();
+    },
+
+    setupControls() {
+        const setup = (id, obj, kId) => {
+            const el = document.getElementById(id), knob = document.getElementById(kId);
+            el.ontouchstart = (e) => { e.preventDefault(); obj.id = e.changedTouches[0].identifier; };
+            window.addEventListener('touchmove', e => {
+                const t = Array.from(e.touches).find(x => x.identifier === obj.id);
+                if(!t) return;
+                const r = el.getBoundingClientRect();
+                let dx = t.clientX - (r.left + r.width/2), dy = t.clientY - (r.top + r.height/2);
+                let d = Math.hypot(dx,dy); if(d > 50) { dx *= 50/d; dy *= 50/d; }
+                obj.x = dx/50; obj.y = dy/50; knob.style.transform = `translate(${dx}px,${dy}px)`;
+                if(id === 'aim-joy') { this.p.ang = Math.atan2(dy, dx); this.p.aimDist = d / 50; }
+            }, {passive: false});
+            window.addEventListener('touchend', e => {
+                if(Array.from(e.changedTouches).some(x => x.identifier === obj.id)) {
+                    if(id === 'aim-joy' && this.p.aimDist > 0.2) this.fire();
+                    obj.id = null; obj.x = 0; obj.y = 0; knob.style.transform = `translate(0,0)`;
+                    this.p.aimDist = 0;
+                }
+            });
+        };
+        setup('move-joy', this.joyM, 'm-knob'); setup('aim-joy', this.joyA, 'a-knob');
+    },
+
+    fire() {
+        const p = this.p;
+        if(p.id === 'roxo') {
+            Sound.play(100, 'sawtooth', 0.2, 0.25);
+            for(let i=0; i<5; i++) this.bullets.push({x:p.x, y:p.y, ang:p.ang+(i-2)*0.18, s:22, life:28, col:p.color, sz:10});
+        } else if(p.id === 'barley') {
+            if(Date.now() - this.lastFire < 750) return;
+            this.lastFire = Date.now();
+            Sound.play(350, 'triangle', 0.2);
+            let targetDist = this.p.aimDist * 320;
+            this.bullets.push({x:p.x+Math.cos(p.ang)*targetDist, y:p.y+Math.sin(p.ang)*targetDist, isPuddle:true, life:180, col:"rgba(180,180,180,0.4)", radius:110});
+        } else if(p.id === 'green') {
+            Sound.play(500, 'square', 0.05);
+            this.bullets.push({x:p.x+Math.cos(p.ang+1.5)*15, y:p.y+Math.sin(p.ang+1.5)*15, ang:p.ang, s:24, life:45, col:p.color, sz:9},
+                              {x:p.x+Math.cos(p.ang-1.5)*15, y:p.y+Math.sin(p.ang-1.5)*15, ang:p.ang, s:24, life:45, col:p.color, sz:9});
+        } else {
+            Sound.play(500, 'square', 0.05);
+            this.bullets.push({x:p.x, y:p.y, ang:p.ang, s:28, life:45, col:p.color, sz:10});
+        }
+    },
+
+    useUlt() {
+        if(this.ultCharge < 100) return;
+        this.ultCharge = 0; Sound.play(200, 'sine', 0.4, 0.2);
+        if(this.p.id === 'blue') this.p.dash = 40;
+        else if(this.p.id === 'green') this.turrets.push({x:this.p.x, y:this.p.y, life:600, t:0});
+        else if(this.p.id === 'barley') {
+            this.zombies.forEach(z => { if(Math.hypot(this.p.x-z.x, this.p.y-z.y) < 450) { z.drunk = true; z.dT = 200; z.s = 1.2; }});
+        } else if(this.p.id === 'roxo') {
+            for(let i=0; i<15; i++) {
+                let target = this.zombies[i % this.zombies.length];
+                let a = target ? Math.atan2(target.y-this.p.y, target.x-this.p.x) : Math.random()*7;
+                this.bullets.push({x:this.p.x, y:this.p.y, ang:a, s:18, life:120, col:'#fff', isSpear:true});
+            }
+        }
+    },
+
+    update() {
+        const p = this.p;
+        let s = (this.buffs.speed > 0 ? p.speed*1.45 : p.speed) * (p.dash > 0 ? 2.8 : 1);
+        if(p.dash > 0) { p.dash--; this.ghosts.push({x:p.x, y:p.y, a:0.6}); }
+        p.x += this.joyM.x * s; p.y += this.joyM.y * s;
+        this.cam.x = p.x - canvas.width/2; this.cam.y = p.y - canvas.height/2;
+
+        if(Math.random() < 0.009 && this.pops.length < 6) {
+            let a = Math.random()*7, d = 400 + Math.random()*300;
+            this.pops.push({x:p.x+Math.cos(a)*d, y:p.y+Math.sin(a)*d, type: ['heal','speed','shield'][Math.floor(Math.random()*3)]});
+        }
+
+        this.pops.forEach((pop, i) => {
+            if(Math.hypot(p.x-pop.x, p.y-pop.y) < 50) {
+                if(pop.type==='heal') p.curHp = Math.min(p.hp, p.curHp+80);
+                else if(pop.type==='speed') this.buffs.speed = 450;
+                else this.buffs.shield = 450;
+                this.pops.splice(i,1); Sound.play(900, 'sine', 0.1);
+            }
+        });
+
+        if(this.buffs.speed > 0) this.buffs.speed--;
+        if(this.buffs.shield > 0) this.buffs.shield--;
+
+        if(Math.random() < 0.07 && this.zombies.length < 60) {
+            let a = Math.random()*7;
+            this.zombies.push({x:p.x+Math.cos(a)*900, y:p.y+Math.sin(a)*900, hp:80, s:3.4, drunk:false, dT:0});
+        }
+
+        this.zombies.forEach((z, i) => {
+            if(z.drunk) {
+                z.dT--; let a = Math.atan2(p.y-z.y, p.x-z.x) + Math.sin(z.dT*0.12)*4;
+                z.x += Math.cos(a)*z.s; z.y += Math.sin(a)*z.s;
+                if(z.dT <= 0) this.killZombie(z);
+            } else {
+                let a = Math.atan2(p.y-z.y, p.x-z.x); z.x += Math.cos(a)*z.s; z.y += Math.sin(a)*z.s;
+            }
+            if(Math.hypot(p.x-z.x, p.y-z.y) < 48 && p.dash <= 0) p.curHp -= (this.buffs.shield > 0 ? 0.3 : 1.5);
+        });
+
+        this.bullets.forEach((b, i) => {
+            if(!b.isPuddle) { b.x += Math.cos(b.ang)*b.s; b.y += Math.sin(b.ang)*b.s; }
+            this.zombies.forEach(z => {
+                if(Math.hypot(b.x-z.x, b.y-z.y) < (b.radius||42)) {
+                    z.hp -= (b.isSpear?180: (b.isPuddle?4.5:52));
+                    if(z.hp <= 0) this.killZombie(z);
+                    if(!b.isSpear && !b.isPuddle) b.life = 0;
+                }
+            });
+            if(--b.life <= 0) this.bullets.splice(i,1);
+        });
+
+        this.turrets.forEach((t, i) => {
+            if(++t.t % 22 === 0 && this.zombies.length) {
+                let z = this.zombies[0];
+                this.bullets.push({x:t.x, y:t.y, ang:Math.atan2(z.y-t.y, z.x-t.x), s:20, life:45, col:'#3fff00', sz:8});
+            }
+            if(--t.life <= 0) this.turrets.splice(i,1);
+        });
+
+        this.parts.forEach((pt, i) => { pt.x += pt.vx; pt.y += pt.vy; if((pt.a-=0.025)<=0) this.parts.splice(i,1); });
+        this.ghosts.forEach((g, i) => { if((g.a-=0.06)<=0) this.ghosts.splice(i,1); });
+
+        document.getElementById('ult-circle').style.strokeDashoffset = 251 - (251 * this.ultCharge / 100);
+        if(this.ultCharge >= 100) document.getElementById('ult-container').classList.add('ready');
+        else document.getElementById('ult-container').classList.remove('ready');
+
+        document.getElementById('hp').innerText = Math.max(0, Math.ceil(p.curHp));
+        document.getElementById('match-gems').innerText = this.gemsInMatch;
+        document.getElementById('z-count').innerText = `(${this.zKill}/8)`;
+
+        if(p.curHp <= 0) { 
+            save.gems += this.gemsInMatch; 
+            localStorage.setItem('zombie_io_v14', JSON.stringify(save)); 
+            location.reload(); 
+        }
+    },
+
+    killZombie(z) {
+        if(z.dead) return; z.dead = true;
+        for(let k=0; k<8; k++) this.parts.push({x:z.x, y:z.y, vx:(Math.random()-0.5)*12, vy:(Math.random()-0.5)*12, a:1, c:z.drunk?"#fff":"#f00"});
+        this.zombies = this.zombies.filter(zm => zm !== z);
+        this.ultCharge = Math.min(100, this.ultCharge + 12);
+        if(++this.zKill >= 8) { this.gemsInMatch++; this.zKill=0; Sound.play(1200, 'sine', 0.1, 0.1); }
+    },
+
+    draw() {
+        canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+        ctx.fillStyle = "#050505"; ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.save(); ctx.translate(-this.cam.x, -this.cam.y);
+        
+        ctx.strokeStyle = "#121212"; ctx.lineWidth = 2;
+        for(let x=Math.floor(this.cam.x/this.gridSize)*this.gridSize; x<this.cam.x+canvas.width+this.gridSize; x+=this.gridSize) {
+            ctx.beginPath(); ctx.moveTo(x, this.cam.y); ctx.lineTo(x, this.cam.y+canvas.height); ctx.stroke();
+        }
+
+        if(this.p.aimDist > 0.1) {
+            ctx.strokeStyle = "rgba(255,255,255,0.25)"; ctx.setLineDash([8, 8]); ctx.lineWidth = 3;
+            let tx = this.p.x + Math.cos(this.p.ang) * (this.p.id==='barley'?this.p.aimDist*320:350);
+            let ty = this.p.y + Math.sin(this.p.ang) * (this.p.id==='barley'?this.p.aimDist*320:350);
+            ctx.beginPath(); ctx.moveTo(this.p.x, this.p.y); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
+            if(this.p.id==='barley') { ctx.beginPath(); ctx.arc(tx, ty, 110, 0, 7); ctx.stroke(); }
+        }
+
+        this.pops.forEach(pop => {
+            ctx.fillStyle = pop.type==='heal'?'#ff3e3e':(pop.type==='speed'?'#ffcc00':'#00d2ff');
+            ctx.beginPath(); ctx.arc(pop.x, pop.y, 24, 0, 7); ctx.fill();
+        });
+
+        this.zombies.forEach(z => {
+            ctx.fillStyle = z.drunk ? "#fff" : "#ff3e3e"; ctx.beginPath(); ctx.arc(z.x, z.y, 28, 0, 7); ctx.fill();
+            ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(z.x-10, z.y-6, 8, 0, 7); ctx.arc(z.x+10, z.y-6, 8, 0, 7); ctx.fill();
+            if(z.drunk) { ctx.strokeStyle="#fff"; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(z.x, z.y-40, 10 + Math.sin(z.dT*0.2)*5, 0, 7); ctx.stroke(); }
+        });
+
+        this.bullets.forEach(b => {
+            ctx.fillStyle = b.col;
+            if(b.isPuddle) { ctx.save(); ctx.globalAlpha=0.35; ctx.beginPath(); ctx.arc(b.x,b.y,b.radius,0,7); ctx.fill(); ctx.restore(); }
+            else { ctx.beginPath(); ctx.arc(b.x,b.y,b.sz||9,0,7); ctx.fill(); }
+        });
+
+        this.ghosts.forEach(g => { ctx.save(); ctx.globalAlpha=g.a; ctx.fillStyle=this.p.color; ctx.beginPath(); ctx.arc(g.x,g.y,32,0,7); ctx.fill(); ctx.restore(); });
+        this.turrets.forEach(t => { ctx.fillStyle="#333"; ctx.fillRect(t.x-20,t.y-20,40,40); });
+        this.parts.forEach(pt => { ctx.save(); ctx.globalAlpha=pt.a; ctx.fillStyle=pt.c; ctx.fillRect(pt.x,pt.y,6,6); ctx.restore(); });
+
+        ctx.fillStyle = this.p.color; ctx.beginPath(); ctx.arc(this.p.x, this.p.y, 32, 0, 7); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(this.p.x-12, this.p.y-5, 10, 0, 7); ctx.arc(this.p.x+12, this.p.y-5, 10, 0, 7); ctx.fill();
+        if(this.buffs.shield > 0) { ctx.strokeStyle="cyan"; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(this.p.x,this.p.y,48,0,7); ctx.stroke(); }
+
+        ctx.restore();
+    },
+    loop() { if(this.active) { this.update(); this.draw(); requestAnimationFrame(() => this.loop()); } }
+};
+window.onload = () => Game.initMenu();
+</script>
+</body>
+</html>
