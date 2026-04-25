@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ZOMBIE.IO - V15 SUPREME</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        :root { --blue: #00d2ff; --green: #3fff00; --red: #ff3e3e; --purple: #a020f0; --gold: #ffcc00; --dark: #0a0a0a; }
+        body { margin: 0; overflow: hidden; background: var(--dark); font-family: 'Arial Black', sans-serif; color: white; user-select: none; touch-action: none; }
+        canvas { display: block; }
+        
+        .overlay { position: absolute; inset: 0; z-index: 1000; background: radial-gradient(circle, #1a1a1a, #000); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .panel { background: rgba(20, 20, 20, 0.98); border: 5px solid #333; border-radius: 35px; padding: 25px; text-align: center; width: 85%; max-width: 400px; box-shadow: 0 0 60px rgba(0,0,0,0.9); }
+        
+        /* Menu de Morte */
+        #death-screen { display: none; background: rgba(0,0,0,0.85); backdrop-filter: blur(5px); }
+        .death-title { color: var(--red); font-size: 40px; margin-bottom: 10px; text-shadow: 0 0 20px var(--red); }
+
+        .shop { display: flex; gap: 12px; margin: 15px 0; overflow-x: auto; padding: 10px; scrollbar-width: none; }
+        .card { background: #222; border: 4px solid #444; border-radius: 20px; padding: 12px; min-width: 80px; cursor: pointer; transition: 0.3s; }
+        .card.active { border-color: var(--purple); background: #2d1a3d; transform: scale(1.05); }
+        
+        .btn { background: #fff; color: #000; padding: 15px; border-radius: 50px; border: none; font-weight: bold; font-size: 18px; cursor: pointer; width: 100%; box-shadow: 0 6px 0 #777; margin-top: 10px; }
+        .btn:active { transform: translateY(3px); box-shadow: 0 3px 0 #555; }
+        
+        input { width: 80%; padding: 12px; border-radius: 20px; border: 2px solid #444; background: #000; color: var(--green); text-align: center; margin: 10px 0; }
+        #room-id-display { background: #000; padding: 10px; color: var(--green); font-family: monospace; border: 1px dashed #555; margin: 10px 0; font-size: 11px; cursor: pointer; }
+        
+        #game-ui { position: absolute; inset: 0; pointer-events: none; display: none; }
+        .stats { position: absolute; top: 20px; display: flex; justify-content: space-around; width: 100%; }
+        .pill { background: rgba(0,0,0,0.85); padding: 10px 20px; border-radius: 30px; border: 2px solid rgba(255,255,255,0.1); font-size: 18px; }
+        
+        .joy { position: absolute; width: 120px; height: 120px; background: rgba(255,255,255,0.03); border: 2px solid rgba(255,255,255,0.1); border-radius: 50%; bottom: 50px; pointer-events: auto; }
+        .knob { position: absolute; width: 50px; height: 50px; background: radial-gradient(circle, #fff, #bbb); border-radius: 50%; top: 35px; left: 35px; }
+        
+        #ult-container { position: absolute; bottom: 180px; right: 50px; width: 90px; height: 90px; pointer-events: auto; }
+        #ult-circle { fill: none; stroke: var(--purple); stroke-width: 8; stroke-dasharray: 251; stroke-dashoffset: 251; stroke-linecap: round; }
+        #ult-btn { position: absolute; inset: 12px; background: #151515; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #555; }
+        .ready #ult-btn { background: var(--purple); color: #fff; box-shadow: 0 0 25px var(--purple); }
+    </style>
+</head>
+<body>
+
+<div id="menu-screen" class="overlay">
+    <div class="panel">
+        <h1 style="color:var(--purple); margin:0;">ZOMBIE.IO MP</h1>
+        <div id="total-gems" style="color:var(--gold); margin: 5px 0;">0 DIAMANTES</div>
+        <div class="shop" id="shop-list"></div>
+        <div id="main-menu">
+            <button class="btn" style="background:var(--green);" onclick="Net.createRoom()">CRIAR SALA</button>
+            <input type="text" id="room-input" placeholder="ID DO AMIGO">
+            <button class="btn" style="background:var(--blue);" onclick="Net.joinRoom()">ENTRAR NA SALA</button>
+        </div>
+        <div id="lobby-menu" style="display:none;">
+            <p id="player-count">Aguardando amigos...</p>
+            <button id="mode-toggle" class="btn" style="background:var(--gold); font-size:14px;" onclick="Net.toggleMode()">MODO: SOBREVIVÊNCIA</button>
+            <div id="room-id-display" onclick="Net.copyID()">Gerando...</div>
+            <button class="btn" style="background:var(--purple); color:#fff;" onclick="Net.forceStart()">INICIAR JOGO</button>
+        </div>
+    </div>
+</div>
+
+<div id="death-screen" class="overlay">
+    <div class="panel" style="border-color: var(--red);">
+        <div class="death-title">DERROTADO!</div>
+        <p id="death-stats" style="color: #aaa; margin-bottom: 20px;">Ganhaste 0 diamantes</p>
+        <button class="btn" style="background: var(--green);" onclick="Engine.respawn()">REVIVER (GRÁTIS)</button>
+        <button class="btn" style="background: #444; color: white;" onclick="location.reload()">SAIR PARA O MENU</button>
+    </div>
+</div>
+
+<div id="game-ui">
+    <div class="stats">
+        <div class="pill" style="color:var(--red)">HP: <span id="ui-hp">0</span></div>
+        <div class="pill" style="color:var(--gold)">$ <span id="ui-match-gems">0</span></div>
+    </div>
+    <div id="move-joy" class="joy" style="left: 40px;"><div class="knob"></div></div>
+    <div id="aim-joy" class="joy" style="right: 40px;"><div class="knob"></div></div>
+    <div id="ult-container" onclick="Engine.useUltimate()">
+        <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" stroke="rgba(255,255,255,0.05)" stroke-width="8" fill="none"/><circle id="ult-circle" cx="50" cy="50" r="40" transform="rotate(-90 50 50)"/></svg>
+        <div id="ult-btn">SUPER</div>
+    </div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+const BRAWLERS = {
+    blue: { name: "AZUL", color: "#00d2ff", hp: 200, speed: 7 },
+    green: { name: "VERDE", color: "#3fff00", hp: 350, speed: 5 },
+    barley: { name: "BARLEY", color: "#888888", hp: 180, speed: 4.5 }, // CINZA VOLTOU!
+    roxo: { name: "ROXO", color: "#a020f0", hp: 280, speed: 6.5 }
+};
+
+let save = JSON.parse(localStorage.getItem('zombie_v15_final')) || { gems: 0, unlocked: ['blue'], selected: 'blue' };
+
+const Engine = {
+    p: null, players: {}, zombies: [], bullets: [], pops: [],
+    joyM: {id: null, x: 0, y: 0}, joyA: {id: null, x: 0, y: 0},
+    cam: {x: 0, y: 0}, active: false, gemsMatch: 0, ultCharge: 0,
+
+    start() {
+        const b = BRAWLERS[save.selected];
+        this.p = { ...b, id: save.selected, x: 2500, y: 2500, curHp: b.hp, ang: 0, dash: 0, aimDist: 0 };
+        this.active = true;
+        document.getElementById('menu-screen').style.display = 'none';
+        document.getElementById('death-screen').style.display = 'none';
+        document.getElementById('game-ui').style.display = 'block';
+        this.setupControls();
+        this.loop();
+    },
+
+    setupControls() {
+        const handle = (id, obj) => {
+            const el = document.getElementById(id);
+            const knob = el.querySelector('.knob');
+            el.ontouchstart = (e) => { e.preventDefault(); obj.id = e.changedTouches[0].identifier; };
+            window.addEventListener('touchmove', e => {
+                const t = Array.from(e.touches).find(x => x.identifier === obj.id);
+                if(!t) return;
+                const r = el.getBoundingClientRect();
+                let dx = t.clientX - (r.left + r.width/2), dy = t.clientY - (r.top + r.height/2);
+                let d = Math.hypot(dx,dy); if(d > 45) { dx *= 45/d; dy *= 45/d; }
+                obj.x = dx/45; obj.y = dy/45; knob.style.transform = `translate(${dx}px,${dy}px)`;
+                if(id === 'aim-joy') { this.p.ang = Math.atan2(dy, dx); this.p.aimDist = d/45; }
+            });
+            window.addEventListener('touchend', e => {
+                if(Array.from(e.changedTouches).some(x => x.identifier === obj.id)) {
+                    if(id === 'aim-joy' && this.p.aimDist > 0.3) this.fire();
+                    obj.id = null; obj.x = 0; obj.y = 0; knob.style.transform = `translate(0,0)`;
+                }
+            });
+        };
+        handle('move-joy', this.joyM); handle('aim-joy', this.joyA);
+    },
+
+    fire() {
+        const p = this.p; let bData = [];
+        if(p.id === 'roxo') { for(let i=-1; i<=1; i++) bData.push({x:p.x, y:p.y, ang:p.ang+(i*0.2), s:20, life:35, col:p.color, owner: Net.peer.id}); }
+        else if(p.id === 'barley') { 
+            let dist = this.p.aimDist * 350; 
+            bData.push({x:p.x+Math.cos(p.ang)*dist, y:p.y+Math.sin(p.ang)*dist, isArea:true, life:120, col:"rgba(255,170,0,0.3)", radius:85, owner: Net.peer.id}); 
+        }
+        else { bData.push({x:p.x, y:p.y, ang:p.ang, s:25, life:45, col:p.color, owner: Net.peer.id}); }
+        bData.forEach(b => this.bullets.push(b));
+        Net.send({ type: 'fire', bullets: bData });
+    },
+
+    useUltimate() {
+        if(this.ultCharge < 100) return;
+        this.ultCharge = 0;
+        if(this.p.id === 'barley') this.bullets.push({x:this.p.x, y:this.p.y, isArea:true, isHeal:true, life:300, col:"rgba(50,255,50,0.4)", radius:160, owner: Net.peer.id});
+        else if(this.p.id === 'blue') this.p.dash = 35;
+        Net.send({ type: 'ult', char: this.p.id, x: this.p.x, y: this.p.y });
+    },
+
+    respawn() {
+        this.p.curHp = this.p.hp;
+        this.p.x = 2500; this.p.y = 2500;
+        this.active = true;
+        document.getElementById('death-screen').style.display = 'none';
+        this.loop();
+    },
+
+    update() {
+        const p = this.p;
+        p.x += this.joyM.x * (p.speed * (p.dash > 0 ? 2.5 : 1));
+        p.y += this.joyM.y * (p.speed * (p.dash > 0 ? 2.5 : 1));
+        if(p.dash > 0) p.dash--;
+        this.cam.x = p.x - window.innerWidth/2; this.cam.y = p.y - window.innerHeight/2;
+
+        this.pops.forEach((d, i) => { if(Math.hypot(p.x-d.x, p.y-d.y) < 40) { this.gemsMatch += 10; this.pops.splice(i,1); } });
+
+        if(Net.isHost && Net.gameMode === 'SURVIVAL') {
+            if(Math.random() < 0.05 && this.zombies.length < 35) {
+                let a = Math.random()*7; this.zombies.push({x:p.x+Math.cos(a)*850, y:p.y+Math.sin(a)*850, hp:100});
+            }
+            this.zombies.forEach(z => { 
+                let a = Math.atan2(p.y-z.y, p.x-z.x); z.x += Math.cos(a)*3.2; z.y += Math.sin(a)*3.2; 
+                if(Math.hypot(p.x-z.x, p.y-z.y) < 40) p.curHp -= 1.2;
+            });
+            Net.send({ type: 'sync_z', z: this.zombies });
+        } else if(Net.gameMode === 'PVP') { this.zombies = []; }
+
+        this.bullets.forEach((b, i) => {
+            if(!b.isArea) { b.x += Math.cos(b.ang)*b.s; b.y += Math.sin(b.ang)*b.s; }
+            if(b.isHeal && Math.hypot(p.x-b.x, p.y-b.y) < b.radius) p.curHp = Math.min(p.hp, p.curHp + 0.8);
+            
+            if(Net.gameMode === 'PVP' && b.owner !== Net.peer.id && Math.hypot(p.x-b.x, p.y-b.y) < 35) { p.curHp -= 15; b.life = 0; }
+
+            this.zombies.forEach((z, zi) => {
+                if(Math.hypot(b.x-z.x, b.y-z.y) < (b.radius||40)) {
+                    z.hp -= (b.isArea ? 3 : 55);
+                    if(z.hp <= 0) {
+                        if(Math.random() < 0.2) this.pops.push({x:z.x, y:z.y});
+                        this.zombies.splice(zi, 1);
+                        this.ultCharge = Math.min(100, this.ultCharge + 12);
+                        this.gemsMatch += 2;
+                    }
+                    if(!b.isArea) b.life = 0;
+                }
+            });
+            if(--b.life <= 0) this.bullets.splice(i, 1);
+        });
+
+        if(p.curHp <= 0) {
+            this.active = false;
+            save.gems += this.gemsMatch; 
+            localStorage.setItem('zombie_v15_final', JSON.stringify(save));
+            document.getElementById('death-stats').innerText = `Ganhaste ${this.gemsMatch} diamantes nesta rodada!`;
+            document.getElementById('death-screen').style.display = 'flex';
+            this.gemsMatch = 0;
+        }
+
+        document.getElementById('ui-hp').innerText = Math.ceil(p.curHp);
+        document.getElementById('ui-match-gems').innerText = this.gemsMatch;
+        document.getElementById('ult-circle').style.strokeDashoffset = 251 - (251 * this.ultCharge / 100);
+        Net.send({ type: 'pos', x: p.x, y: p.y, col: p.color, hp: p.curHp });
+    },
+
+    draw() {
+        const ctx = canvas.getContext("2d");
+        canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+        ctx.fillStyle = "#0a0a0a"; ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.save(); ctx.translate(-this.cam.x, -this.cam.y);
+        
+        // Mira
+        if(this.joyA.id !== null && this.p.aimDist > 0.1) {
+            ctx.setLineDash([10, 10]); ctx.strokeStyle = "rgba(255,255,255,0.15)";
+            ctx.beginPath(); ctx.moveTo(this.p.x, this.p.y);
+            ctx.lineTo(this.p.x + Math.cos(this.p.ang)*400, this.p.y + Math.sin(this.p.ang)*400); ctx.stroke(); ctx.setLineDash([]);
+        }
+
+        this.pops.forEach(d => { ctx.fillStyle=BRAWLERS.roxo.color; ctx.beginPath(); ctx.arc(d.x, d.y, 12, 0, 7); ctx.fill(); });
+        this.zombies.forEach(z => { ctx.fillStyle="#ff3e3e"; ctx.beginPath(); ctx.arc(z.x, z.y, 28, 0, 7); ctx.fill(); });
+        this.bullets.forEach(b => { ctx.fillStyle=b.col; ctx.beginPath(); ctx.arc(b.x, b.y, b.radius||8, 0, 7); ctx.fill(); });
+        Object.values(this.players).forEach(pl => {
+            ctx.fillStyle = pl.col; ctx.beginPath(); ctx.arc(pl.x, pl.y, 32, 0, 7); ctx.fill();
+            ctx.fillStyle = "white"; ctx.textAlign = "center"; ctx.fillText(Math.ceil(pl.hp), pl.x, pl.y-45);
+        });
+        ctx.fillStyle = this.p.color; ctx.beginPath(); ctx.arc(this.p.x, this.p.y, 32, 0, 7); ctx.fill();
+        ctx.fillStyle = "white"; ctx.beginPath(); ctx.arc(this.p.x-10, this.p.y-5, 8, 0, 7); ctx.arc(this.p.x+10, this.p.y-5, 8, 0, 7); ctx.fill();
+        ctx.restore();
+    },
+    loop() { if(this.active) { this.update(); this.draw(); requestAnimationFrame(() => this.loop()); } }
+};
+
+const Net = {
+    peer: null, conns: {}, isHost: false, gameMode: 'SURVIVAL',
+    init() {
+        this.peer = new Peer();
+        this.peer.on('open', id => document.getElementById('room-id-display').innerText = id);
+        this.peer.on('connection', c => {
+            c.on('open', () => { this.conns[c.peer] = c; this.updateUI(); c.on('data', d => this.handle(d, c.peer)); });
+        });
+    },
+    createRoom() { this.init(); this.isHost = true; document.getElementById('main-menu').style.display='none'; document.getElementById('lobby-menu').style.display='block'; },
+    joinRoom() {
+        const id = document.getElementById('room-input').value.trim();
+        this.peer = new Peer();
+        this.peer.on('open', () => { const c = this.peer.connect(id); c.on('open', () => { this.conns[id] = c; this.updateUI(); }); c.on('data', d => this.handle(d, id)); });
+    },
+    toggleMode() {
+        if(!this.isHost) return;
+        this.gameMode = this.gameMode === 'SURVIVAL' ? 'PVP' : 'SURVIVAL';
+        document.getElementById('mode-toggle').innerText = "MODO: " + (this.gameMode === 'SURVIVAL' ? "SOBREVIVÊNCIA" : "ARENA PVP");
+        this.send({ type: 'sync_mode', mode: this.gameMode });
+    },
+    copyID() { navigator.clipboard.writeText(document.getElementById('room-id-display').innerText); alert("ID Copiado!"); },
+    updateUI() { document.getElementById('player-count').innerText = (Object.keys(this.conns).length + 1) + " Jogadores"; },
+    forceStart() { this.send({type:'start'}); Engine.start(); },
+    send(data) { Object.values(this.conns).forEach(c => { if(c.open) c.send(data); }); },
+    handle(data, from) {
+        if(data.type === 'start') Engine.start();
+        if(data.type === 'pos') Engine.players[from] = data;
+        if(data.type === 'fire') data.bullets.forEach(b => Engine.bullets.push(b));
+        if(data.type === 'sync_z') Engine.zombies = data.z;
+        if(data.type === 'sync_mode') this.gameMode = data.mode;
+    }
+};
+
+(function init() {
+    const list = document.getElementById('shop-list');
+    document.getElementById('total-gems').innerText = save.gems + " DIAMANTES";
+    for(let id in BRAWLERS) {
+        const b = BRAWLERS[id]; const card = document.createElement('div');
+        card.className = `card ${save.selected === id ? 'active' : ''}`;
+        card.innerHTML = `<div style="background:${b.color}; width:40px; height:40px; border-radius:50%; margin:auto;"></div><p style="font-size:10px;">${b.name}</p>`;
+        card.onclick = () => { save.selected = id; Array.from(list.children).forEach(c => c.classList.remove('active')); card.classList.add('active'); localStorage.setItem('zombie_v15_final', JSON.stringify(save)); };
+        list.appendChild(card);
+    }
+})();
+</script>
+</body>
+</html>
